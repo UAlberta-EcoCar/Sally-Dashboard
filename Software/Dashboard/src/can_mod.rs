@@ -38,7 +38,10 @@ const BINCODE_CONFIG: Configuration<bincode::config::LittleEndian, bincode::conf
         .with_little_endian()
         .with_fixed_int_encoding();
 
-pub static RELAY_STATE: Mutex<ThreadModeRawMutex, RelayState> = Mutex::new(RelayState::RELAY_RUN);
+// Use to debug CAN functions
+pub const DEBUG_CAN: bool = true;
+
+pub static RELAY_STATE: Mutex<ThreadModeRawMutex, RelayState> = Mutex::new(RelayState::RELAY_STBY);
 
 pub static FET_DATA: Mutex<ThreadModeRawMutex, FDCAN_FetPack_t> = Mutex::new(FDCAN_FetPack_t {
     fet_config: 0,
@@ -117,8 +120,7 @@ pub static RELAY_MOTOR_PACK: Mutex<ThreadModeRawMutex, FDCAN_RelPackMtr_t> =
 #[embassy_executor::task]
 pub async fn can_receive_task(mut can: CanRx<'static>) {
     // Use the FD API's even if we don't get FD packets.
-    let debug = false;
-    if debug {
+    if DEBUG_CAN {
         _debug_can_rx(&mut can).await;
     }
     loop {
@@ -136,8 +138,7 @@ pub async fn can_receive_task(mut can: CanRx<'static>) {
 #[embassy_executor::task]
 pub async fn can_transmit_task(mut can: CanTx<'static>) {
     // Use the FD API's even if we don't get FD packets.
-    let debug = true;
-    if debug {
+    if DEBUG_CAN {
         _debug_can_tx(&mut can).await;
     }
 

@@ -1,7 +1,7 @@
 #![no_std]
 #![no_main]
 use dashboard::btn_mod::{btn1_task, btn2_task};
-use dashboard::can_mod::{can_receive_task, can_transmit_task};
+use dashboard::can_mod::{DEBUG_CAN, can_receive_task, can_transmit_task};
 use dashboard::display_mod::display_task;
 use dashboard::interrupts::Irqs;
 use dashboard::led_mod::led_task;
@@ -105,7 +105,11 @@ async fn main(spawner: Spawner) {
     // Uncomment if CANFD is used
     // can.set_fd_data_bitrate(1_000_000, false);
 
-    let can = can.start(can::OperatingMode::NormalOperationMode);
+    let can = can.start(if DEBUG_CAN {
+        can::OperatingMode::InternalLoopbackMode
+    } else {
+        can::OperatingMode::NormalOperationMode
+    });
     let (can_tx, can_rx, _) = can.split();
 
     info!("Configured CAN");
