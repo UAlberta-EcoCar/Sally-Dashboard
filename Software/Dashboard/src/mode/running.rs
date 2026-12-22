@@ -8,7 +8,7 @@ use embedded_graphics::text::renderer::CharacterStyle;
 use embedded_graphics::{
     Drawable,
     geometry::AnchorX,
-    pixelcolor::Rgb666,
+    pixelcolor::Rgb565,
     prelude::{Point, RgbColor, Size},
     text::{Alignment, Text},
 };
@@ -30,11 +30,11 @@ fn render_speed_widgets(display: &mut DisplayDevice, speed: u32, prev_speed: u32
         .digit_size(Size::new(SPEED_FONT_WIDTH, SPEED_FONT_HEIGHT))
         .digit_spacing(DIGIT_SPACING)
         .segment_width(6)
-        .segment_color(Rgb666::RED)
-        .inactive_segment_color(Rgb666::BLACK)
+        .segment_color(Rgb565::RED)
+        .inactive_segment_color(Rgb565::BLACK)
         .build();
     let mut clear_style = speed_style.clone();
-    clear_style.set_text_color(Some(Rgb666::BLACK));
+    clear_style.set_text_color(Some(Rgb565::BLACK));
 
     const SPEED_POS: Point = Point::new(
         CENTER_POINT.x + SPEED_FONT_WIDTH as i32,
@@ -69,15 +69,15 @@ fn render_tach_widgets(display: &mut DisplayDevice, rpm: u32, _prev_rpm: u32) {
     // Maximum RPM Represented is 5000rpm
     let max_tach_lines = tach_lines * 5;
 
-    let tach_empty_style = PrimitiveStyle::with_fill(Rgb666::CSS_SILVER);
+    let tach_empty_style = PrimitiveStyle::with_fill(Rgb565::CSS_SILVER);
 
-    let tach_line_style = PrimitiveStyle::with_fill(Rgb666::RED);
+    let tach_line_style = PrimitiveStyle::with_fill(Rgb565::RED);
     let tach_line = Rectangle::new(
         CENTER_POINT.x_axis() - Point::new(max_tach_lines * tach_line_width * 2, -15),
         Size::new(tach_line_width as u32, 55),
     );
 
-    let tach_divider_style = PrimitiveStyle::with_fill(Rgb666::CSS_DEEP_PINK);
+    let tach_divider_style = PrimitiveStyle::with_fill(Rgb565::CSS_DEEP_PINK);
     let tach_divider_line = tach_line.resized_width(tach_line_width as u32 + 2, AnchorX::Left);
 
     // Render Tachometer
@@ -114,11 +114,11 @@ fn render_efficiency_gui(display: &mut DisplayDevice, efficiency: u8, prev_effic
         .digit_size(Size::new(EFF_FONT_WIDTH, EFF_FONT_HEIGHT))
         .digit_spacing(DIGIT_SPACING)
         .segment_width(3)
-        .segment_color(Rgb666::GREEN)
-        .inactive_segment_color(Rgb666::BLACK)
+        .segment_color(Rgb565::GREEN)
+        .inactive_segment_color(Rgb565::BLACK)
         .build();
     let mut clear_style = eff_style.clone();
-    clear_style.set_text_color(Some(Rgb666::BLACK));
+    clear_style.set_text_color(Some(Rgb565::BLACK));
 
     let mut str_buffer = itoa::Buffer::new();
     let efficiency_str = str_buffer.format(efficiency);
@@ -152,8 +152,8 @@ fn render_battery_gui(display: &mut DisplayDevice, battery_health: u8, prev_batt
     let mut str_buffer = itoa::Buffer::new();
     let battery_health_str = str_buffer.format(battery_health);
 
-    let clear_style = PrimitiveStyle::with_fill(Rgb666::BLACK);
-    let fill_style = PrimitiveStyle::with_fill(Rgb666::GREEN);
+    let clear_style = PrimitiveStyle::with_fill(Rgb565::BLACK);
+    let fill_style = PrimitiveStyle::with_fill(Rgb565::GREEN);
 
     const BATT_FONT_WIDTH: u32 = 10;
     const BATT_FONT_HEIGHT: u32 = 20;
@@ -163,11 +163,11 @@ fn render_battery_gui(display: &mut DisplayDevice, battery_health: u8, prev_batt
         .digit_size(Size::new(BATT_FONT_WIDTH, BATT_FONT_HEIGHT))
         .digit_spacing(DIGIT_SPACING)
         .segment_width(2)
-        .segment_color(Rgb666::WHITE)
-        .inactive_segment_color(Rgb666::BLACK)
+        .segment_color(Rgb565::WHITE)
+        .inactive_segment_color(Rgb565::BLACK)
         .build();
     let mut clear_text_style = batt_text_style.clone();
-    clear_text_style.set_text_color(Some(Rgb666::BLACK));
+    clear_text_style.set_text_color(Some(Rgb565::BLACK));
 
     const BATT_TEXT_POS: Point = Point::new(
         BATT_POS.x - 1 * (BATT_WIDTH / 2 + BATT_FONT_WIDTH) as i32,

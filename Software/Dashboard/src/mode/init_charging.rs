@@ -5,7 +5,7 @@ use embedded_graphics::prelude::WebColors;
 use embedded_graphics::primitives::StyledDrawable;
 use embedded_graphics::{
     Drawable,
-    pixelcolor::Rgb666,
+    pixelcolor::Rgb565,
     prelude::*,
     primitives::{Arc, PrimitiveStyle},
     text::{Alignment, Text},
@@ -19,7 +19,7 @@ pub const BATT_FONT_HEIGHT: u32 = 35;
 
 pub fn init_render_charging_gui(display: &mut DisplayDevice) {
     // Render loading bar border
-    let border_style = PrimitiveStyle::with_stroke(Rgb666::CSS_DARK_GRAY, 12 + BORDER_WIDTH * 2);
+    let border_style = PrimitiveStyle::with_stroke(Rgb565::CSS_DARK_GRAY, 12 + BORDER_WIDTH * 2);
     Arc::with_center(
         CENTER_POINT,
         ARC_DIAMTER,
@@ -30,7 +30,7 @@ pub fn init_render_charging_gui(display: &mut DisplayDevice) {
     .unwrap();
 
     // Render Speed Unit
-    let batt_unit_style = MonoTextStyle::new(&FONT_10X20, Rgb666::WHITE);
+    let batt_unit_style = MonoTextStyle::new(&FONT_10X20, Rgb565::WHITE);
 
     Text::with_alignment(
         "V",

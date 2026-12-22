@@ -35,7 +35,7 @@ pub const TX_BUF_SIZE: usize = 1;
 /// Buffer Size for the CAN RX buffer
 pub const RX_BUF_SIZE: usize = 20;
 
-pub static RELAY_STATE: Mutex<ThreadModeRawMutex, RelayState> = Mutex::new(RelayState::RELAY_STBY);
+pub static RELAY_STATE: Mutex<ThreadModeRawMutex, RelayState> = Mutex::new(RelayState::RELAY_STRTP);
 
 const BINCODE_CONFIG: Configuration<bincode::config::BigEndian, bincode::config::Fixint> =
     bincode::config::standard()
@@ -123,7 +123,7 @@ pub async fn can_receive_task(mut can: Can<'static>) {
     let debug = true;
     if debug {
         debug_can_rx(&mut can).await;
-        // debug_can_tx(can).await;
+        debug_can_tx(&mut can).await;
     }
     loop {
         // await one frame (blocks until at least one frame arrives)
@@ -172,7 +172,7 @@ async fn debug_can_rx(can: &mut Can<'static>) {
         Timer::after_millis(500).await;
     }
 }
-async fn debug_can_tx(mut can: Can<'static>) {
+async fn debug_can_tx(can: &mut Can<'static>) {
     let mut tx_data = [0; 64];
     loop {
         // for _ in 0..40 {

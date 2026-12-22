@@ -11,7 +11,7 @@ use embedded_graphics::mono_font::{MonoFont, MonoTextStyle};
 use embedded_graphics::text::renderer::CharacterStyle;
 use embedded_graphics::{
     Drawable,
-    pixelcolor::Rgb666,
+    pixelcolor::Rgb565,
     prelude::*,
     text::{Alignment, Text},
 };
@@ -36,11 +36,11 @@ async fn render_can_value(
         .digit_size(Size::new(FONT_WIDTH, FONT_HEIGHT))
         .digit_spacing(2)
         .segment_width(1)
-        .segment_color(Rgb666::WHITE)
-        .inactive_segment_color(Rgb666::BLACK)
+        .segment_color(Rgb565::WHITE)
+        .inactive_segment_color(Rgb565::BLACK)
         .build();
     let mut clear_text_style = number_style.clone();
-    clear_text_style.set_text_color(Some(Rgb666::BLACK));
+    clear_text_style.set_text_color(Some(Rgb565::BLACK));
 
     let mut row = CURRENT_ROW.lock().await;
     let col = if *row >= MAX_ROWS_PER_COLUMN { 1 } else { 0 };
@@ -61,7 +61,7 @@ async fn render_can_value(
 
     // Render Field Name
     if render_field_name {
-        let text_style = MonoTextStyle::new(&CAN_FONT, Rgb666::WHITE);
+        let text_style = MonoTextStyle::new(&CAN_FONT, Rgb565::WHITE);
 
         // render field name
         let text = Text::with_alignment(field, text_pos, text_style, Alignment::Right);

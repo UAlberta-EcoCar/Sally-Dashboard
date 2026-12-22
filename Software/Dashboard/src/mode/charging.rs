@@ -1,14 +1,14 @@
 use core::sync::atomic::AtomicU32;
 
 use super::init_charging::*;
-use crate::can_mod::{REL_FC_PACK, RELAY_MOTOR_PACK};
+use crate::can_mod::RELAY_MOTOR_PACK;
 use crate::display_mod::{CENTER_POINT, DisplayDevice};
 use eg_seven_segment::SevenSegmentStyleBuilder;
 use embedded_graphics::primitives::StyledDrawable;
 use embedded_graphics::text::renderer::CharacterStyle;
 use embedded_graphics::{
     Drawable,
-    pixelcolor::Rgb666,
+    pixelcolor::Rgb565,
     prelude::*,
     primitives::{Arc, PrimitiveStyle},
     text::{Alignment, Text},
@@ -36,11 +36,11 @@ fn render_battery_voltage_gui(
         .digit_size(Size::new(BATT_FONT_WIDTH, BATT_FONT_HEIGHT))
         .digit_spacing(DIGIT_SPACING)
         .segment_width(4)
-        .segment_color(Rgb666::WHITE)
-        .inactive_segment_color(Rgb666::BLACK)
+        .segment_color(Rgb565::WHITE)
+        .inactive_segment_color(Rgb565::BLACK)
         .build();
     let mut clear_style = batt_style.clone();
-    clear_style.set_text_color(Some(Rgb666::BLACK));
+    clear_style.set_text_color(Some(Rgb565::BLACK));
 
     let mut str_buffer = itoa::Buffer::new();
     let batt_voltage_str = str_buffer.format(batt_voltage);
@@ -58,8 +58,8 @@ fn render_battery_voltage_gui(
 }
 
 fn render_battery_meter_gui(display: &mut DisplayDevice, battery_percent: f32) {
-    let empty_style = PrimitiveStyle::with_stroke(Rgb666::BLACK, 12);
-    let fill_style = PrimitiveStyle::with_stroke(Rgb666::GREEN, 12);
+    let empty_style = PrimitiveStyle::with_stroke(Rgb565::BLACK, 12);
+    let fill_style = PrimitiveStyle::with_stroke(Rgb565::GREEN, 12);
 
     const ANGLE_END: f32 = ANGLE_START + (360.0 - (ANGLE_START - 90.0) * 2.0);
     const MAX_METER_LENGTH: f32 = 360.0 - (ANGLE_START - 90.0) * 2.0;

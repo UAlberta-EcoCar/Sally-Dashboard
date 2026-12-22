@@ -7,7 +7,7 @@ use embedded_graphics::primitives::{
 use embedded_graphics::mono_font::iso_8859_13::FONT_10X20;
 use embedded_graphics::{
     Drawable,
-    pixelcolor::Rgb666,
+    pixelcolor::Rgb565,
     prelude::{Point, RgbColor, Size},
     text::{Alignment, Text},
 };
@@ -27,9 +27,9 @@ pub const BATT_HEIGHT: u32 = 40;
 pub const BATT_POS: Point = Point::new(DISPLAY_WIDTH as i32 - 40, DISPLAY_HEIGHT as i32 - 60);
 
 fn init_render_speed_gui(display: &mut DisplayDevice) {
-    let speed_unit_style = MonoTextStyle::new(&FONT_10X20, Rgb666::RED);
+    let speed_unit_style = MonoTextStyle::new(&FONT_10X20, Rgb565::RED);
     let speed_circle_style = PrimitiveStyleBuilder::new()
-        .stroke_color(Rgb666::CSS_FIRE_BRICK)
+        .stroke_color(Rgb565::CSS_FIRE_BRICK)
         .stroke_width(5)
         .stroke_alignment(StrokeAlignment::Outside)
         .build();
@@ -50,9 +50,9 @@ fn init_render_speed_gui(display: &mut DisplayDevice) {
 }
 
 fn init_render_efficiency_gui(display: &mut DisplayDevice) {
-    let eff_unit_style = MonoTextStyle::new(&FONT_10X20, Rgb666::GREEN);
+    let eff_unit_style = MonoTextStyle::new(&FONT_10X20, Rgb565::GREEN);
     let eff_circle_style = PrimitiveStyleBuilder::new()
-        .stroke_color(Rgb666::GREEN)
+        .stroke_color(Rgb565::GREEN)
         .stroke_width(4)
         .stroke_alignment(StrokeAlignment::Outside)
         .build();
@@ -83,11 +83,11 @@ fn init_render_battery_gui(display: &mut DisplayDevice) {
 
     let outline_style = PrimitiveStyleBuilder::new()
         .stroke_alignment(StrokeAlignment::Outside)
-        .stroke_color(Rgb666::WHITE)
+        .stroke_color(Rgb565::WHITE)
         .stroke_width(4)
         .build();
-    let tip_style = PrimitiveStyle::with_fill(Rgb666::WHITE);
-    let batt_unit_style = MonoTextStyle::new(&FONT_10X20, Rgb666::WHITE);
+    let tip_style = PrimitiveStyle::with_fill(Rgb565::WHITE);
+    let batt_unit_style = MonoTextStyle::new(&FONT_10X20, Rgb565::WHITE);
 
     // Render Battery Tip
     bat_tip.draw_styled(&tip_style, display).unwrap();

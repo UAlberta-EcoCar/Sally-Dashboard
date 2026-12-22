@@ -21,7 +21,7 @@
 //!     - The [memory write](https://www.displayfuture.com/Display/datasheet/controller/ILI9488.pdf#pages=179)
 //!     command begins the transmission of pixel data to the area defined by the column/page address set commands.
 //! - The starting point for drawint is the top left corner of this window
-//! - Every set of bytes received is intepreted as a pixel value in the current display format (Rgb666, Rgb565, etc.).
+//! - Every set of bytes received is intepreted as a pixel value in the current display format (Rgb565, Rgb565, etc.).
 //! How pixels are formatted into bytes depends on the display format and interface type. More information can be
 //! found in the [Display Data Format](https://www.displayfuture.com/Display/datasheet/controller/ILI9488.pdf#pages=119)
 //! section of the ILI9488 datasheet.
@@ -37,22 +37,16 @@
 //! (rectangles), [source](https://github.com/embedded-graphics/eg-seven-segment/blob/master/src/segment.rs#L39).
 
 use defmt::{info, trace};
-use display_interface_spi::SPIInterface;
 use embassy_stm32::spi::Spi;
 use embassy_stm32::{gpio::Output, mode::Async};
 use embassy_time::{Instant, Timer};
 use embedded_graphics::draw_target::DrawTarget;
 use embedded_graphics::{
-    pixelcolor::Rgb666,
+    pixelcolor::Rgb565,
     prelude::{Point, RgbColor},
 };
 use embedded_hal_bus::spi::{ExclusiveDevice, NoDelay};
-use ili9488_rs::{Ili9488, Rgb666Mode};
-use mipidsi::{
-    Display,
-    interface::{Interface, SpiInterface},
-    models::ILI9488Rgb666,
-};
+use mipidsi::{Display, interface::SpiInterface, models};
 
 use crate::eco_can::RelayState;
 use crate::{
@@ -72,7 +66,7 @@ use crate::{
 //         Output<'static>,
 //         embedded_hal_bus::spi::NoDelay,
 //     >,
-//     ILI9488Rgb666,
+//     ILI9488Rgb565,
 //     Output<'static>,
 // >;
 pub type DisplayDevice = Display<
@@ -81,7 +75,7 @@ pub type DisplayDevice = Display<
         ExclusiveDevice<Spi<'static, Async>, Output<'static>, NoDelay>,
         Output<'static>,
     >,
-    ILI9488Rgb666,
+    models::ST7796,
     Output<'static>,
 >;
 
@@ -95,7 +89,7 @@ pub type DisplayDevice = Display<
 //         Output<'static>,
 //     >,
 //     Output<'static>,
-//     Rgb666Mode,
+//     Rgb565Mode,
 // >;
 
 pub const DISPLAY_WIDTH: u32 = 480;
@@ -107,7 +101,7 @@ pub const CENTER_POINT: Point = Point::new(DISPLAY_WIDTH as i32 / 2, DISPLAY_HEI
 pub async fn display_task(mut display: DisplayDevice) {
     info!("Initializing LCD Screen");
     let start = Instant::now().as_millis();
-    display.clear(Rgb666::GREEN).unwrap();
+    display.clear(Rgb565::GREEN).unwrap();
     let end = Instant::now().as_millis();
     info!("Full Screen Clear: {} ms", end - start);
 
@@ -123,7 +117,7 @@ pub async fn display_task(mut display: DisplayDevice) {
 
         // Inialized display screen if switching relay state
         if prev_relay_state != relay_state {
-            let _ = display.clear(Rgb666::BLACK);
+            let _ = display.clear(Rgb565::BLACK);
 
             match relay_state {
                 RelayState::RELAY_STRTP => render_startup_gui(&mut display),
@@ -149,6 +143,6 @@ pub async fn display_task(mut display: DisplayDevice) {
             "Display Health Check: Frame Rate = {} fps",
             (1000.0 / (frame_end - frame_start) as f32 + 0.5) as u32
         );
-        Timer::after_millis(5).await;
+        Timer::after_millis(1000).await;
     }
 }

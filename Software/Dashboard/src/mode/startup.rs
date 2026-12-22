@@ -1,5 +1,5 @@
 use embedded_graphics::{
-    pixelcolor::Rgb666,
+    pixelcolor::Rgb565,
     prelude::{Point, RgbColor, Size, WebColors},
     primitives::{PrimitiveStyle, Rectangle, StyledDrawable},
 };
@@ -7,16 +7,16 @@ use embedded_graphics::{
 use crate::display_mod::{DISPLAY_HEIGHT, DISPLAY_WIDTH, DisplayDevice};
 
 fn linear_gradient(
-    start_color: Rgb666,
-    end_color: Rgb666,
+    start_color: Rgb565,
+    end_color: Rgb565,
     index: u32,
     gradient_width: u32,
-) -> Rgb666 {
+) -> Rgb565 {
     let t = index as f32 / gradient_width as f32;
     let interpolate_color =
         |start: u8, end: u8| (start as f32 + (t * (end as f32 - start as f32))) as u8;
 
-    Rgb666::new(
+    Rgb565::new(
         interpolate_color(start_color.r(), end_color.r()),
         interpolate_color(start_color.g(), end_color.g()),
         interpolate_color(start_color.b(), end_color.b()),
@@ -25,8 +25,8 @@ fn linear_gradient(
 
 fn render_linear_gradient(
     display: &mut DisplayDevice,
-    start_color: Rgb666,
-    end_color: Rgb666,
+    start_color: Rgb565,
+    end_color: Rgb565,
     start_column: usize,
     gradient_width: u32,
 ) {
@@ -44,15 +44,15 @@ fn render_linear_gradient(
 
 pub fn render_startup_gui(display: &mut DisplayDevice) {
     let colors = [
-        Rgb666::RED,
-        Rgb666::CSS_ORANGE,
-        Rgb666::CSS_YELLOW,
-        Rgb666::GREEN,
-        Rgb666::CYAN,
-        Rgb666::BLUE,
-        Rgb666::CSS_INDIGO,
-        Rgb666::CSS_PURPLE,
-        Rgb666::CSS_VIOLET,
+        Rgb565::RED,
+        Rgb565::CSS_ORANGE,
+        Rgb565::CSS_YELLOW,
+        Rgb565::GREEN,
+        Rgb565::CYAN,
+        Rgb565::BLUE,
+        Rgb565::CSS_INDIGO,
+        Rgb565::CSS_PURPLE,
+        Rgb565::CSS_VIOLET,
     ];
     let gradient_width = DISPLAY_WIDTH / (colors.len() as u32 - 1);
     for column in 0..(colors.len() - 1) {
