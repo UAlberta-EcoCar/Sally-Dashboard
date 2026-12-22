@@ -1,6 +1,6 @@
-# Sally Dashboard
+# Development branch for the ST7796S TFT LCD Display
 
-Contains the firmware for the Sally dashboard.
+Uses a NUCLEOL432KC dev board for testing
 
 Firmware Documentation: [https://ualberta-ecocar.github.io/Sally-Dashboard/dashboard/index.html](https://ualberta-ecocar.github.io/Sally-Dashboard/dashboard/index.html)
 
