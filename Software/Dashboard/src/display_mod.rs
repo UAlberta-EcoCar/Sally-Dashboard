@@ -45,7 +45,7 @@ use embedded_graphics::{
     pixelcolor::Rgb565,
     prelude::{Point, RgbColor},
 };
-use embedded_hal_bus::spi::{ExclusiveDevice, NoDelay};
+use embedded_hal_bus::spi::{NoDelay, RefCellDevice};
 use mipidsi::{Display, interface::SpiInterface, models};
 
 use crate::eco_can::RelayState;
@@ -72,7 +72,7 @@ use crate::{
 pub type DisplayDevice = Display<
     SpiInterface<
         'static,
-        ExclusiveDevice<Spi<'static, Async>, Output<'static>, NoDelay>,
+        RefCellDevice<'static, Spi<'static, Async>, Output<'static>, NoDelay>,
         Output<'static>,
     >,
     models::ST7796,
@@ -98,7 +98,9 @@ pub const CENTER_POINT: Point = Point::new(DISPLAY_WIDTH as i32 / 2, DISPLAY_HEI
 
 /// Responsible for rendering data to the display
 #[embassy_executor::task]
-pub async fn display_task(mut display: DisplayDevice) {
+pub async fn display_task(
+    mut display: DisplayDevice, // _spi_bus: &'static RefCell<Spi<'static, Async>>,
+) {
     info!("Initializing LCD Screen");
     let start = Instant::now().as_millis();
     display.clear(Rgb565::GREEN).unwrap();

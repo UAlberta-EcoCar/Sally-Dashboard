@@ -1,14 +1,18 @@
 #![no_std]
 #![no_main]
+use core::cell::RefCell;
+
 use dashboard::display_mod::display_task;
 use defmt::*;
 use embassy_executor::Spawner;
 use embassy_stm32::Config;
+use embassy_stm32::exti::ExtiInput;
 use embassy_stm32::gpio::{Level, Output, Speed};
+use embassy_stm32::mode::Async;
 use embassy_stm32::spi::{self, Spi};
 use embassy_stm32::time::Hertz;
 use embassy_time::Delay;
-use embedded_hal_bus::spi::ExclusiveDevice;
+use embedded_hal_bus::spi::RefCellDevice;
 use mipidsi::Builder;
 use mipidsi::interface::SpiInterface;
 use mipidsi::models;
@@ -51,6 +55,9 @@ async fn main(spawner: Spawner) {
     let lcd_bright = peripherals.PA4; // A3, or connect directly to 3.3V
     let lcd_dc = peripherals.PA2; // A7
 
+    let touch_cs = peripherals.PB0; // D3
+    let touch_irq = peripherals.PB1; // D6
+
     ////////////////////////////////
     // Initialize External Interrupt Buttons
     ////////////////////////////////
@@ -65,7 +72,7 @@ async fn main(spawner: Spawner) {
     spi_config.miso_pull = embassy_stm32::gpio::Pull::Up;
     spi_config.gpio_speed = Speed::VeryHigh;
 
-    let spi = Spi::new(
+    let spi1 = Spi::new(
         peripherals.SPI1,
         spi_sck,
         spi_mosi,
@@ -80,11 +87,14 @@ async fn main(spawner: Spawner) {
     ////////////////////////////////
     // Initialize Touch Screen Peripherals
     ////////////////////////////////
-    // let touch_cs = peripherals.PB0;
-    // let _touch_irq = peripherals.PB1;
-
+    // https://crates.io/crates/xpt2046
+    static SPI_BUS: StaticCell<RefCell<Spi<'static, Async>>> = StaticCell::new();
+    // The SPI bus should only be accessed in one thread.
+    let spi_bus = SPI_BUS.init(RefCell::new(spi1));
     // CS is Active Low
-    // let _touch_cs = Output::new(touch_cs, Level::High, Speed::VeryHigh);
+    let touch_cs = Output::new(touch_cs, Level::High, Speed::VeryHigh);
+    let xpt2046_device = RefCellDevice::new_no_delay(spi_bus, touch_cs);
+    let xpt2046_int = ExtiInput::new(touch_irq, peripherals.EXTI1, embassy_stm32::gpio::Pull::Up);
 
     ////////////////////////////////
     // Initialize Screen Peripherals
@@ -101,8 +111,8 @@ async fn main(spawner: Spawner) {
     // Turn on LCD Display
     static DISPLAY_BUFFER: StaticCell<[u8; 512]> = StaticCell::new();
     let spi_buffer = DISPLAY_BUFFER.init([0u8; 512]);
-    let spi_device = ExclusiveDevice::new_no_delay(spi, lcd_cs).unwrap();
-    let spi_interface = SpiInterface::new(spi_device, lcd_dc, spi_buffer);
+    let lcd_spi = RefCellDevice::new_no_delay(spi_bus, lcd_cs).unwrap();
+    let spi_interface = SpiInterface::new(lcd_spi, lcd_dc, spi_buffer);
 
     let display = Builder::new(models::ST7796, spi_interface)
         .reset_pin(lcd_reset)
