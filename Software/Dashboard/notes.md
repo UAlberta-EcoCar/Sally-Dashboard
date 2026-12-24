@@ -14,8 +14,22 @@ ili9488-rs:
 * Standby UI fps = 5
 * Startup UI time = 
 
-mipisdi
+mipisdi (ili9488):
 * Charging UI fps = 20 fps
 * Running UI fps = 77-83 fps
 * Standby UI fps = 11 fps
 * Startup UI time = 124 ms
+
+mipisdi (st7796s) on STM32L432KC(80MHz) using RefCellDevice for SPI bus:
+* Full Screen Clear (One Color): 82 ms
+* Charging UI fps = 23 fps
+* Running UI fps = 125 or 143 fps
+* Standby UI fps = 12 fps
+* Startup UI time = 105 ms
+
+mipisdi (st7796s) on STM32L432KC(80MHz) using CriticalSectionDevice for SPI bus:
+* Full Screen Clear (One Color): 90 ms
+* Charging UI fps =  22-23 fps
+* Running UI fps = 125 or 143 fps
+* Standby UI fps =  11 fps
+* Startup UI time =  112 ms

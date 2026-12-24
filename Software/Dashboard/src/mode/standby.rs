@@ -247,7 +247,4 @@ pub async fn render_standby_gui(display: &mut DisplayDevice, render_field_name: 
     // Reset Row number after each frame
     let mut row = CURRENT_ROW.lock().await;
     *row = 0;
-
-    // Lock frame rate to 2-3 fps, doesn't need high framerate
-    Timer::after_millis(400).await;
 }

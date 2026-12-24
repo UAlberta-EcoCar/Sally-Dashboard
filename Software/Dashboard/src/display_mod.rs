@@ -45,7 +45,7 @@ use embedded_graphics::{
     pixelcolor::Rgb565,
     prelude::{Point, RgbColor},
 };
-use embedded_hal_bus::spi::{NoDelay, RefCellDevice};
+use embedded_hal_bus::spi::{CriticalSectionDevice, NoDelay};
 use mipidsi::{Display, interface::SpiInterface, models};
 
 use crate::eco_can::RelayState;
@@ -72,7 +72,7 @@ use crate::{
 pub type DisplayDevice = Display<
     SpiInterface<
         'static,
-        RefCellDevice<'static, Spi<'static, Async>, Output<'static>, NoDelay>,
+        CriticalSectionDevice<'static, Spi<'static, Async>, Output<'static>, NoDelay>,
         Output<'static>,
     >,
     models::ST7796,
@@ -136,7 +136,9 @@ pub async fn display_task(
         match relay_state {
             RelayState::RELAY_STRTP => (),
             RelayState::RELAY_CHRGE => render_charging_gui(&mut display).await,
-            RelayState::RELAY_STBY => render_standby_gui(&mut display, false).await,
+            RelayState::RELAY_STBY => {
+                render_standby_gui(&mut display, false).await;
+            }
             RelayState::RELAY_RUN => render_running_gui(&mut display).await,
         }
 

@@ -40,6 +40,7 @@ defmt-rtt = "1.0.0"
 
 cortex-m = { version = "0.7.6", features = ["critical-section-single-core"] }
 cortex-m-rt = "0.7.0"
+critical-section = "1.2"
 embedded-can = { version = "0.4" }
 embedded-hal = "1.0.0"
 embedded-hal-bus = "0.3"
