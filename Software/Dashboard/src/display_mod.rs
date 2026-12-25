@@ -37,15 +37,16 @@
 //! (rectangles), [source](https://github.com/embedded-graphics/eg-seven-segment/blob/master/src/segment.rs#L39).
 
 use defmt::{info, trace};
+use embassy_embedded_hal::shared_bus::blocking::spi::SpiDevice;
 use embassy_stm32::spi::Spi;
 use embassy_stm32::{gpio::Output, mode::Async};
+use embassy_sync::blocking_mutex::raw::NoopRawMutex;
 use embassy_time::{Instant, Timer};
 use embedded_graphics::draw_target::DrawTarget;
 use embedded_graphics::{
     pixelcolor::Rgb565,
     prelude::{Point, RgbColor},
 };
-use embedded_hal_bus::spi::{CriticalSectionDevice, NoDelay};
 use mipidsi::{Display, interface::SpiInterface, models};
 
 use crate::eco_can::RelayState;
@@ -72,7 +73,7 @@ use crate::{
 pub type DisplayDevice = Display<
     SpiInterface<
         'static,
-        CriticalSectionDevice<'static, Spi<'static, Async>, Output<'static>, NoDelay>,
+        SpiDevice<'static, NoopRawMutex, Spi<'static, Async>, Output<'static>>,
         Output<'static>,
     >,
     models::ST7796,

@@ -5,7 +5,6 @@ use crate::can_mod::{
 use crate::display_mod::{CENTER_POINT, DisplayDevice};
 use eg_seven_segment::SevenSegmentStyleBuilder;
 use embassy_sync::{blocking_mutex::raw::ThreadModeRawMutex, mutex::Mutex};
-use embassy_time::Timer;
 use embedded_graphics::mono_font::iso_8859_1::FONT_9X15;
 use embedded_graphics::mono_font::{MonoFont, MonoTextStyle};
 use embedded_graphics::text::renderer::CharacterStyle;

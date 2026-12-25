@@ -1,9 +1,9 @@
 #![no_std]
 #![no_main]
 use core::cell::RefCell;
-use critical_section::Mutex;
 use dashboard::display_mod::display_task;
 use defmt::*;
+use embassy_embedded_hal::shared_bus::blocking::spi::SpiDevice as BlockingSpiDevice;
 use embassy_executor::Spawner;
 use embassy_stm32::Config;
 use embassy_stm32::exti::ExtiInput;
@@ -11,13 +11,14 @@ use embassy_stm32::gpio::{Level, Output, Speed};
 use embassy_stm32::mode::Async;
 use embassy_stm32::spi::{self, Spi};
 use embassy_stm32::time::Hertz;
+use embassy_sync::blocking_mutex::NoopMutex;
 use embassy_time::Delay;
-use embedded_hal_bus::spi as spi_bus;
 use mipidsi::Builder;
 use mipidsi::interface::SpiInterface;
 use mipidsi::models;
 use mipidsi::options::Orientation;
 use static_cell::StaticCell;
+use xpt2046_async::Xpt2046Blocking;
 use {defmt_rtt as _, panic_probe as _};
 
 #[embassy_executor::main]
@@ -81,20 +82,10 @@ async fn main(spawner: Spawner) {
         peripherals.DMA2_CH3,
         spi_config,
     );
+    static SPI_BUS_REF: StaticCell<NoopMutex<RefCell<Spi<'static, Async>>>> = StaticCell::new();
+    let spi_bus_ref = SPI_BUS_REF.init(NoopMutex::new(RefCell::new(spi1)));
 
     info!("Configured SPI Peripherals");
-
-    ////////////////////////////////
-    // Initialize Touch Screen Peripherals
-    ////////////////////////////////
-    // https://crates.io/crates/xpt2046
-    static SPI_BUS: StaticCell<Mutex<RefCell<Spi<'static, Async>>>> = StaticCell::new();
-    // The SPI bus should only be accessed in one thread.
-    let spi_bus = SPI_BUS.init(Mutex::new(RefCell::new(spi1)));
-    // CS is Active Low
-    let touch_cs = Output::new(touch_cs, Level::High, Speed::VeryHigh);
-    let xpt2046_device = spi_bus::CriticalSectionDevice::new_no_delay(spi_bus, touch_cs);
-    let xpt2046_int = ExtiInput::new(touch_irq, peripherals.EXTI1, embassy_stm32::gpio::Pull::Up);
 
     ////////////////////////////////
     // Initialize Screen Peripherals
@@ -111,7 +102,7 @@ async fn main(spawner: Spawner) {
     // Turn on LCD Display
     static DISPLAY_BUFFER: StaticCell<[u8; 512]> = StaticCell::new();
     let spi_buffer = DISPLAY_BUFFER.init([0u8; 512]);
-    let lcd_spi = spi_bus::CriticalSectionDevice::new_no_delay(spi_bus, lcd_cs).unwrap();
+    let lcd_spi = BlockingSpiDevice::new(spi_bus_ref, lcd_cs);
     let spi_interface = SpiInterface::new(lcd_spi, lcd_dc, spi_buffer);
 
     let display = Builder::new(models::ST7796, spi_interface)
@@ -125,6 +116,20 @@ async fn main(spawner: Spawner) {
         .init(&mut delay)
         .unwrap();
     info!("Configured ST7796S Display");
+
+    ////////////////////////////////
+    // Initialize Touch Screen Peripherals
+    ////////////////////////////////
+    // https://crates.io/crates/xpt2046
+    let xpt2046_cs = Output::new(touch_cs, Level::High, Speed::VeryHigh);
+    let xpt2046_exti = ExtiInput::new(touch_irq, peripherals.EXTI1, embassy_stm32::gpio::Pull::Up);
+    // let touch_spi = RefCellDevice::new_no_delay(&spi_ref_cell, touch_cs).unwrap();
+    let xpt2046_spi = BlockingSpiDevice::new(spi_bus_ref, xpt2046_cs);
+    let xpt = Xpt2046Blocking::new(
+        xpt2046_spi,
+        xpt2046_exti,
+        xpt2046_async::Orientation::Landscape,
+    );
 
     ////////////////////////////////3
     // Spawn Tasks
