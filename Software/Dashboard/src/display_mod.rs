@@ -37,12 +37,14 @@
 //! (rectangles), [source](https://github.com/embedded-graphics/eg-seven-segment/blob/master/src/segment.rs#L39).
 
 use defmt::{info, trace};
-use embassy_embedded_hal::shared_bus::blocking::spi::SpiDevice;
+use embassy_embedded_hal::shared_bus::blocking::spi::SpiDeviceWithConfig;
 use embassy_stm32::spi::Spi;
+use embassy_stm32::spi::mode::Master;
 use embassy_stm32::{gpio::Output, mode::Async};
 use embassy_sync::blocking_mutex::raw::NoopRawMutex;
 use embassy_time::{Instant, Timer};
 use embedded_graphics::draw_target::DrawTarget;
+use embedded_graphics::primitives::{Circle, PrimitiveStyle, StyledDrawable};
 use embedded_graphics::{
     pixelcolor::Rgb565,
     prelude::{Point, RgbColor},
@@ -50,6 +52,7 @@ use embedded_graphics::{
 use mipidsi::{Display, interface::SpiInterface, models};
 
 use crate::eco_can::RelayState;
+use crate::touch_mod::TOUCH_POINT;
 use crate::{
     can_mod::RELAY_STATE,
     mode::{
@@ -73,7 +76,7 @@ use crate::{
 pub type DisplayDevice = Display<
     SpiInterface<
         'static,
-        SpiDevice<'static, NoopRawMutex, Spi<'static, Async>, Output<'static>>,
+        SpiDeviceWithConfig<'static, NoopRawMutex, Spi<'static, Async, Master>, Output<'static>>,
         Output<'static>,
     >,
     models::ST7796,
@@ -143,11 +146,31 @@ pub async fn display_task(
             RelayState::RELAY_RUN => render_running_gui(&mut display).await,
         }
 
+        // For testing touch screen accuracy
+        let dot_style = PrimitiveStyle::with_fill(Rgb565::GREEN);
+        let line_style = PrimitiveStyle::with_fill(Rgb565::RED);
+        let dot1 = Circle::with_center(Point::new(50, 50), 5);
+        let dot2 = Circle::with_center(Point::new(200, 200), 5);
+        let dot3 = Circle::with_center(Point::new(300, 120), 5);
+
+        dot1.draw_styled(&dot_style, &mut display).unwrap();
+        dot2.draw_styled(&dot_style, &mut display).unwrap();
+        dot3.draw_styled(&dot_style, &mut display).unwrap();
+
+        // Test drawing points on display
+        let mut touch_point = TOUCH_POINT.lock().await;
+        if let Some(point) = *touch_point {
+            let dot = Circle::with_center(point, 10);
+            dot.draw_styled(&line_style, &mut display).unwrap();
+            *touch_point = None;
+        }
+        drop(touch_point);
+
         let frame_end = Instant::now().as_millis();
         trace!(
             "Display Health Check: Frame Rate = {} fps",
             (1000.0 / (frame_end - frame_start) as f32 + 0.5) as u32
         );
-        Timer::after_millis(1000).await;
+        Timer::after_millis(5).await;
     }
 }

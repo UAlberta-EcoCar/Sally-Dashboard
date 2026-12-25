@@ -2,15 +2,17 @@
 #![no_main]
 use core::cell::RefCell;
 use dashboard::display_mod::display_task;
+use dashboard::touch_mod::touch_task;
 use defmt::*;
-use embassy_embedded_hal::shared_bus::blocking::spi::SpiDevice as BlockingSpiDevice;
+use embassy_embedded_hal::shared_bus::blocking::spi::SpiDeviceWithConfig;
 use embassy_executor::Spawner;
-use embassy_stm32::Config;
 use embassy_stm32::exti::ExtiInput;
 use embassy_stm32::gpio::{Level, Output, Speed};
 use embassy_stm32::mode::Async;
+use embassy_stm32::spi::mode::Master;
 use embassy_stm32::spi::{self, Spi};
 use embassy_stm32::time::Hertz;
+use embassy_stm32::{Config, bind_interrupts, dma, exti, interrupt, peripherals};
 use embassy_sync::blocking_mutex::NoopMutex;
 use embassy_time::Delay;
 use mipidsi::Builder;
@@ -20,6 +22,14 @@ use mipidsi::options::Orientation;
 use static_cell::StaticCell;
 use xpt2046_async::Xpt2046Blocking;
 use {defmt_rtt as _, panic_probe as _};
+
+bind_interrupts!(
+    pub struct Irqs {
+        DMA1_CHANNEL3 => dma::InterruptHandler<peripherals::DMA1_CH3>;
+        DMA2_CHANNEL3 => dma::InterruptHandler<peripherals::DMA2_CH3>;
+        EXTI1 => exti::InterruptHandler<interrupt::typelevel::EXTI1>;
+    }
+);
 
 #[embassy_executor::main]
 async fn main(spawner: Spawner) {
@@ -58,6 +68,7 @@ async fn main(spawner: Spawner) {
 
     let touch_cs = peripherals.PB0; // D3
     let touch_irq = peripherals.PB1; // D6
+    let touch_exti = peripherals.EXTI1;
 
     ////////////////////////////////
     // Initialize External Interrupt Buttons
@@ -68,10 +79,15 @@ async fn main(spawner: Spawner) {
     ////////////////////////////////
     // Initialize SPI
     ////////////////////////////////
-    let mut spi_config = spi::Config::default();
-    spi_config.frequency = Hertz::mhz(40);
-    spi_config.miso_pull = embassy_stm32::gpio::Pull::Up;
-    spi_config.gpio_speed = Speed::VeryHigh;
+    // The LCD Screen can run up to 40 MHz
+    let mut lcd_spi_config = spi::Config::default();
+    lcd_spi_config.frequency = Hertz::mhz(10);
+    lcd_spi_config.miso_pull = embassy_stm32::gpio::Pull::Up;
+    lcd_spi_config.gpio_speed = Speed::VeryHigh;
+
+    // The XPT2046 IC can only run at 2-2.5 MHz
+    let mut touch_spi_config = lcd_spi_config.clone();
+    touch_spi_config.frequency = Hertz::mhz(2);
 
     let spi1 = Spi::new(
         peripherals.SPI1,
@@ -80,15 +96,17 @@ async fn main(spawner: Spawner) {
         spi_miso,
         peripherals.DMA1_CH3,
         peripherals.DMA2_CH3,
-        spi_config,
+        Irqs,
+        lcd_spi_config,
     );
-    static SPI_BUS_REF: StaticCell<NoopMutex<RefCell<Spi<'static, Async>>>> = StaticCell::new();
+    static SPI_BUS_REF: StaticCell<NoopMutex<RefCell<Spi<'static, Async, Master>>>> =
+        StaticCell::new();
     let spi_bus_ref = SPI_BUS_REF.init(NoopMutex::new(RefCell::new(spi1)));
 
     info!("Configured SPI Peripherals");
 
     ////////////////////////////////
-    // Initialize Screen Peripherals
+    // Initialize LCD Screen Peripherals
     ////////////////////////////////
     let lcd_cs = Output::new(lcd_cs, Level::High, Speed::VeryHigh);
     let lcd_reset = Output::new(lcd_reset, Level::Low, Speed::VeryHigh);
@@ -102,7 +120,7 @@ async fn main(spawner: Spawner) {
     // Turn on LCD Display
     static DISPLAY_BUFFER: StaticCell<[u8; 512]> = StaticCell::new();
     let spi_buffer = DISPLAY_BUFFER.init([0u8; 512]);
-    let lcd_spi = BlockingSpiDevice::new(spi_bus_ref, lcd_cs);
+    let lcd_spi = SpiDeviceWithConfig::new(spi_bus_ref, lcd_cs, lcd_spi_config);
     let spi_interface = SpiInterface::new(lcd_spi, lcd_dc, spi_buffer);
 
     let display = Builder::new(models::ST7796, spi_interface)
@@ -122,18 +140,19 @@ async fn main(spawner: Spawner) {
     ////////////////////////////////
     // https://crates.io/crates/xpt2046
     let xpt2046_cs = Output::new(touch_cs, Level::High, Speed::VeryHigh);
-    let xpt2046_exti = ExtiInput::new(touch_irq, peripherals.EXTI1, embassy_stm32::gpio::Pull::Up);
-    // let touch_spi = RefCellDevice::new_no_delay(&spi_ref_cell, touch_cs).unwrap();
-    let xpt2046_spi = BlockingSpiDevice::new(spi_bus_ref, xpt2046_cs);
-    let xpt = Xpt2046Blocking::new(
+    let xpt2046_exti = ExtiInput::new(touch_irq, touch_exti, embassy_stm32::gpio::Pull::Up, Irqs);
+    let xpt2046_spi = SpiDeviceWithConfig::new(spi_bus_ref, xpt2046_cs, touch_spi_config);
+    let xpt2046 = Xpt2046Blocking::new(
         xpt2046_spi,
         xpt2046_exti,
         xpt2046_async::Orientation::Landscape,
     );
+    info!("Configured XPT2046 Touch Screen IC");
 
     ////////////////////////////////3
     // Spawn Tasks
     ////////////////////////////////
     info!("Spawning Tasks");
     spawner.spawn(display_task(display)).unwrap();
+    spawner.spawn(touch_task(xpt2046)).unwrap();
 }
