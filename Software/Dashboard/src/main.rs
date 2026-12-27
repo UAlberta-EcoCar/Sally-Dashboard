@@ -10,11 +10,13 @@ use embassy_stm32::exti::ExtiInput;
 use embassy_stm32::gpio::{Level, Output, Speed};
 use embassy_stm32::mode::Async;
 use embassy_stm32::spi::mode::Master;
-use embassy_stm32::spi::{self, Spi};
+use embassy_stm32::spi::{self, MODE_0, Spi};
 use embassy_stm32::time::Hertz;
 use embassy_stm32::{Config, bind_interrupts, dma, exti, interrupt, peripherals};
 use embassy_sync::blocking_mutex::NoopMutex;
 use embassy_time::Delay;
+use embedded_hal_bus::spi::ExclusiveDevice;
+use embedded_sdmmc::{SdCard, VolumeIdx, VolumeManager};
 use mipidsi::Builder;
 use mipidsi::interface::SpiInterface;
 use mipidsi::models;
@@ -23,10 +25,31 @@ use static_cell::StaticCell;
 use xpt2046_async::Xpt2046Blocking;
 use {defmt_rtt as _, panic_probe as _};
 
+// SD Card Code taken from https://github.com/stm32-rs/stm32h7xx-hal/blob/master/examples/sdmmc_fat.rs#L74
+// and https://crates.io/crates/embedded-sdmmc
+// This is just a placeholder TimeSource. In a real world application
+// one would probably use the RTC to provide time.
+pub struct TimeSource;
+
+impl embedded_sdmmc::TimeSource for TimeSource {
+    fn get_timestamp(&self) -> embedded_sdmmc::Timestamp {
+        embedded_sdmmc::Timestamp {
+            year_since_1970: 0,
+            zero_indexed_month: 0,
+            zero_indexed_day: 0,
+            hours: 0,
+            minutes: 0,
+            seconds: 0,
+        }
+    }
+}
+
 bind_interrupts!(
     pub struct Irqs {
         DMA1_CHANNEL3 => dma::InterruptHandler<peripherals::DMA1_CH3>;
         DMA2_CHANNEL3 => dma::InterruptHandler<peripherals::DMA2_CH3>;
+        DMA2_CHANNEL1 => dma::InterruptHandler<peripherals::DMA2_CH1>;
+        DMA2_CHANNEL2 => dma::InterruptHandler<peripherals::DMA2_CH2>;
         EXTI1 => exti::InterruptHandler<interrupt::typelevel::EXTI1>;
     }
 );
@@ -57,18 +80,31 @@ async fn main(spawner: Spawner) {
     ////////////////////////////////
     // NucleoL432KC pin names in comments
     // Power LCD Display with 5V or 3.3V
-    let spi_sck = peripherals.PA1; // A1
-    let spi_miso = peripherals.PA6; // A5
-    let spi_mosi = peripherals.PA7; // A6
-
+    // SPI Peripherals
+    let spi1_peri = peripherals.SPI1;
+    let spi1_tx_dma = peripherals.DMA1_CH3;
+    let spi1_rx_dma = peripherals.DMA2_CH3;
+    let spi1_sck = peripherals.PA1; // A1
+    let spi1_miso = peripherals.PA6; // A5
+    let spi1_mosi = peripherals.PA7; // A6
+    // LCD Display Peripherals
     let lcd_cs = peripherals.PA5; // A4
     let lcd_reset = peripherals.PA3; // A2
     let lcd_bright = peripherals.PA4; // A3, or connect directly to 3.3V
     let lcd_dc = peripherals.PA2; // A7
-
+    // Touch Screen Peripherals
     let touch_cs = peripherals.PB0; // D3
     let touch_irq = peripherals.PB1; // D6
     let touch_exti = peripherals.EXTI1;
+    // SD Card Peripherals
+    // NOTE: The SD Card breakout board requires a 5V power supply, NOT 3.3V
+    let spi3_peri = peripherals.SPI3;
+    let spi3_tx_dma = peripherals.DMA2_CH2;
+    let spi3_rx_dma = peripherals.DMA2_CH1;
+    let spi3_sck = peripherals.PB3; // D13
+    let spi3_miso = peripherals.PB4; // D12
+    let spi3_mosi = peripherals.PB5; // D11
+    let sd_cs = peripherals.PB6; // D5
 
     ////////////////////////////////
     // Initialize External Interrupt Buttons
@@ -89,16 +125,36 @@ async fn main(spawner: Spawner) {
     let mut touch_spi_config = lcd_spi_config.clone();
     touch_spi_config.frequency = Hertz::mhz(2);
 
+    // Comment from: https://github.com/stm32-rs/stm32h7xx-hal/blob/master/examples/sdmmc_fat.rs#L74
+    // On most development boards this can be increased up to 50MHz. We choose a
+    // lower frequency here so that it should work even with flying leads
+    // connected to a SD card breakout.
+    let mut sd_spi_config = lcd_spi_config.clone();
+    sd_spi_config.frequency = Hertz::khz(400);
+    sd_spi_config.mode = MODE_0;
+
     let spi1 = Spi::new(
-        peripherals.SPI1,
-        spi_sck,
-        spi_mosi,
-        spi_miso,
-        peripherals.DMA1_CH3,
-        peripherals.DMA2_CH3,
+        spi1_peri,
+        spi1_sck,
+        spi1_mosi,
+        spi1_miso,
+        spi1_tx_dma,
+        spi1_rx_dma,
         Irqs,
         lcd_spi_config,
     );
+    // let spi3 = Spi::new(
+    //     spi3_peri,
+    //     spi3_sck,
+    //     spi3_mosi,
+    //     spi3_miso,
+    //     spi3_tx_dma,
+    //     spi3_rx_dma,
+    //     Irqs,
+    //     sd_spi_config,
+    // );
+    let mut spi3 = Spi::new_blocking(spi3_peri, spi3_sck, spi3_mosi, spi3_miso, sd_spi_config);
+
     static SPI_BUS_REF: StaticCell<NoopMutex<RefCell<Spi<'static, Async, Master>>>> =
         StaticCell::new();
     let spi_bus_ref = SPI_BUS_REF.init(NoopMutex::new(RefCell::new(spi1)));
@@ -149,7 +205,53 @@ async fn main(spawner: Spawner) {
     );
     info!("Configured XPT2046 Touch Screen IC");
 
-    ////////////////////////////////3
+    ////////////////////////////////
+    // Initialize SD Card Peripherals
+    ////////////////////////////////
+    let sd_cs = Output::new(sd_cs, Level::High, Speed::VeryHigh);
+    spi3.blocking_write(&[0xFFu8; 10]).unwrap();
+    let sd_spi = ExclusiveDevice::new(spi3, sd_cs, Delay).unwrap();
+    let sdcard = SdCard::new(sd_spi, Delay);
+    // Get the card size (this also triggers card initialisation because it's not been done yet)
+    match sdcard.num_bytes() {
+        Ok(card_size) => {
+            info!("SD Card size is {} bytes", card_size);
+            // Now let's look for volumes (also known as partitions) on our block device.
+            // To do this we need a Volume Manager. It will take ownership of the block device.
+            let volume_mgr = VolumeManager::new(sdcard, TimeSource);
+            // Try and access Volume 0 (i.e. the first partition).
+            // The volume object holds information about the filesystem on that volume.
+            let volume0 = volume_mgr.open_volume(VolumeIdx(0)).unwrap();
+            info!("Volume 0: {:?}", volume0);
+            // Open the root directory (mutably borrows from the volume).
+            let root_dir = volume0.open_root_dir().unwrap();
+            // Open a file called "MY_FILE.TXT" in the root directory
+            // This mutably borrows the directory.
+            info!("Opening File from SD Card");
+            match root_dir.open_file_in_dir("MY_FILE.TXT", embedded_sdmmc::Mode::ReadOnly) {
+                Ok(file) => {
+                    // Print the contents of the file, assuming it's in ISO-8859-1 encoding
+                    info!("Reading file contents from SD Card");
+                    while !file.is_eof() {
+                        let mut buffer = [0u8; 32];
+                        let num_read = file.read(&mut buffer).unwrap();
+                        for b in &buffer[0..num_read] {
+                            println!("{}", *b as char);
+                        }
+                    }
+                    file.close().unwrap();
+                }
+                Err(e) => {
+                    error!("Error opening file: {}", e);
+                }
+            }
+        }
+        Err(e) => {
+            error!("{}", e);
+            error!("Could not get SD Card size!");
+        }
+    }
+
     // Spawn Tasks
     ////////////////////////////////
     info!("Spawning Tasks");

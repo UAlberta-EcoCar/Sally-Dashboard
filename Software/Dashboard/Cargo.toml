@@ -60,6 +60,8 @@ embedded-graphics = { version = "0.8.1", features = ["defmt"] }
 ili9488-rs = { version = "0.1.1" }
 # Touch screen driver
 xpt2046-async = "0.3.3"
+# SD Card Driver
+embedded-sdmmc = {version = "0.10.0", default-features = false, features = ["defmt-log"]}
 
 # LED Lights
 rgb-led-pwm-dma-maker = "0.1.3"
