@@ -53,16 +53,16 @@ use embedded_graphics::{
 };
 use mipidsi::{Display, interface::SpiInterface, models};
 
-// use crate::eco_can::RelayState;
+use crate::eco_can::RelayState;
 use crate::touch_mod::TOUCH_POINT;
-// use crate::{
-//     can_mod::RELAY_STATE,
-//     mode::{
-//         charging::render_charging_gui, init_charging::init_render_charging_gui,
-//         init_running::init_render_running_gui, running::render_running_gui,
-//         standby::render_standby_gui, startup::render_startup_gui,
-//     },
-// };
+use crate::{
+    can_mod::RELAY_STATE,
+    mode::{
+        charging::render_charging_gui, init_charging::init_render_charging_gui,
+        init_running::init_render_running_gui, running::render_running_gui,
+        standby::render_standby_gui, startup::render_startup_gui,
+    },
+};
 
 use embassy_time::Delay;
 use embedded_hal_bus::spi::ExclusiveDevice;
@@ -135,9 +135,9 @@ pub async fn display_task(
     sd_card_task(&mut display, &mut volume_mgr);
 
     loop {
-        // let relay_state_lock = RELAY_STATE.lock().await;
-        // let relay_state = relay_state_lock.clone();
-        // drop(relay_state_lock);
+        let relay_state_lock = RELAY_STATE.lock().await;
+        let relay_state = relay_state_lock.clone();
+        drop(relay_state_lock);
 
         //         // Inialized display screen if switching relay state
         //         if prev_relay_state != relay_state {
@@ -154,15 +154,15 @@ pub async fn display_task(
         //         }
         //
         let frame_start = Instant::now().as_millis();
-        //         // Update display with current relay state
-        //         match relay_state {
-        //             RelayState::RELAY_STRTP => (),
-        //             RelayState::RELAY_CHRGE => render_charging_gui(&mut display).await,
-        //             RelayState::RELAY_STBY => {
-        //                 render_standby_gui(&mut display, false).await;
-        //             }
-        //             RelayState::RELAY_RUN => render_running_gui(&mut display).await,
-        //         }
+        // Update display with current relay state
+        match relay_state {
+            RelayState::RELAY_STRTP => (),
+            RelayState::RELAY_CHRGE => render_charging_gui(&mut display).await,
+            RelayState::RELAY_STBY => {
+                render_standby_gui(&mut display, false).await;
+            }
+            RelayState::RELAY_RUN => render_running_gui(&mut display).await,
+        }
 
         // For testing touch screen accuracy
         info!("Rendering dots");
@@ -192,7 +192,7 @@ pub async fn display_task(
             "Display Health Check: Frame Rate = {} fps",
             (1000.0 / (frame_end - frame_start) as f32 + 0.5) as u32
         );
-        Timer::after_millis(15).await;
+        Timer::after_millis(20).await;
     }
 }
 
@@ -249,7 +249,7 @@ fn sd_card_render_raw_image(
     // RGB565 Format: 2 bytes/pixel
     // Size: 265 kB
     const IMAGE_WIDTH: usize = 414;
-    const IMAGE_HEIGHT: usize = 320;
+    const _IMAGE_HEIGHT: usize = 320;
     const BYTES_PER_PIXEL: usize = 2; // uses RGB565 format
     const BUFFER_HEIGHT: usize = 4; // number of lines rendered per loop
 
@@ -268,7 +268,7 @@ fn sd_card_render_raw_image(
         line_number += BUFFER_HEIGHT as i32;
     }
 }
-fn sd_card_read_txt_file(file: File<'_, SDCardDevice, TimeSource, 4, 4, 1>) {
+fn _sd_card_read_txt_file(file: File<'_, SDCardDevice, TimeSource, 4, 4, 1>) {
     // Print the contents of the file, assuming it's in ISO-8859-1 encoding
     info!("Reading file contents from SD Card");
     while !file.is_eof() {
