@@ -133,6 +133,7 @@ pub async fn display_task(
     // render_startup_gui(&mut display);
     let mut volume_mgr = sd_card_init(sd_card).unwrap();
     sd_card_task(&mut display, &mut volume_mgr);
+    drop(volume_mgr);
 
     loop {
         let relay_state_lock = RELAY_STATE.lock().await;
